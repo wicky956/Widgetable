@@ -1,0 +1,6 @@
+{
+  "name": "Widgetable",
+  "description": "Social widget app for friends and couples to share live statuses, moods, Miss You taps, Pin It doodles, distance, sleep, virtual gardens, and co-parented pets directly on Home and Lock Screens.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'widgetableCode', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'widgetableCode',
+          'statusEmoji',
+          'statusLabel',
+          'statusCaption',
+          'sleepHours',
+          'sharingLocation',
+          'sharingSleep',
+          'activeThemeId',
+          'updatedAt'
+        ])
+        && data.uid == uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.widgetableCode is string && data.widgetableCode.size() >= 6 && data.widgetableCode.size() <= 8
+        && data.widgetableCode.matches('^[A-Z0-9]+$')
+        && (!('statusEmoji' in data) || (data.statusEmoji is string && data.statusEmoji.size() <= 8))
+        && (!('statusLabel' in data) || (data.statusLabel is string && data.statusLabel.size() <= 24))
+        && (!('statusCaption' in data) || (data.statusCaption is string && data.statusCaption.size() <= 120))
+        && (!('sleepHours' in data) || (data.sleepHours is number && data.sleepHours >= 0 && data.sleepHours <= 24))
+        && (!('sharingLocation' in data) || data.sharingLocation is bool)
+        && (!('sharingSleep' in data) || data.sharingSleep is bool)
+        && (!('activeThemeId' in data) || (data.activeThemeId is string && data.activeThemeId.size() <= 64))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserPrivate(data, uid) {
+      return data.keys().hasAll(['uid', 'trackingConsent', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'trackingConsent', 'updatedAt'])
+        && data.uid == uid
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && data.trackingConsent is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPet(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'species', 'stage', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'coParentId', 'name', 'species', 'stage',
+          'hunger', 'hygiene', 'joy', 'xp', 'level', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && (!('coParentId' in data) || (data.coParentId is string && data.coParentId.size() <= 128))
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && data.species in ['shiba', 'cat', 'bunny', 'frog']
+        && data.stage in ['egg', 'baby', 'grown']
+        && (!('hunger' in data) || (data.hunger is number && data.hunger >= 0 && data.hunger <= 100))
+        && (!('hygiene' in data) || (data.hygiene is number && data.hygiene >= 0 && data.hygiene <= 100))
+        && (!('joy' in data) || (data.joy is number && data.joy >= 0 && data.joy <= 100))
+        && (!('xp' in data) || (data.xp is number && data.xp >= 0 && data.xp <= 10000))
+        && (!('level' in data) || (data.level is number && data.level >= 1 && data.level <= 999))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPin(data) {
+      return data.keys().hasAll(['authorId', 'recipientId', 'kind', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'recipientId', 'kind', 'text', 'emoji', 'bgColor', 'createdAt'])
+        && data.authorId == request.auth.uid
+        && data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 64
+        && data.kind in ['note', 'doodle', 'snap', 'emoji']
+        && (!('text' in data) || (data.text is string && data.text.size() <= 160))
+        && (!('emoji' in data) || (data.emoji is string && data.emoji.size() <= 8))
+        && (!('bgColor' in data) || (data.bgColor is string && data.bgColor.size() <= 16))
+        && data.createdAt == request.time;
+    }
+
+    function isValidMoment(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'caption', 'likeCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'caption', 'emoji', 'likeCount', 'createdAt', 'updatedAt'])
+        && data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 240
+        && (!('emoji' in data) || (data.emoji is string && data.emoji.size() <= 8))
+        && data.likeCount is number && data.likeCount >= 0 && data.likeCount <= 1000000
+        && data.updatedAt == request.time;
+    }
+
+    // Connection probe (read-only non-existent doc)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Public-safe user profile documents
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming(), userId);
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'widgetableCode', 'statusEmoji', 'statusLabel',
+          'statusCaption', 'sleepHours', 'sharingLocation', 'sharingSleep',
+          'activeThemeId', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // Isolated private PII subcollection
+      match /private/info {
+        allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && userId == request.auth.uid
+          && isValidUserPrivate(incoming(), userId);
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && userId == request.auth.uid
+          && isValidUserPrivate(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'trackingConsent', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    // Co-parented virtual pets
+    match /pets/{petId} {
+      allow get: if isSignedIn() && isValidId(petId)
+        && (existing().ownerId == request.auth.uid || existing().coParentId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.ownerId == request.auth.uid || resource.data.coParentId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(petId)
+        && isValidPet(incoming())
+        && incoming().ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(petId)
+        && isValidPet(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (existing().ownerId == request.auth.uid || existing().coParentId == request.auth.uid)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'stage', 'hunger', 'hygiene', 'joy', 'xp', 'level', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(petId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Pin It! notes, snaps, emojis, and doodles
+    match /pins/{pinId} {
+      allow get: if isSignedIn() && isValidId(pinId)
+        && (existing().authorId == request.auth.uid || existing().recipientId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.authorId == request.auth.uid || resource.data.recipientId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(pinId)
+        && isValidPin(incoming());
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(pinId) && existing().authorId == request.auth.uid;
+    }
+
+    // Daily Moments feed (owner-scoped create/delete, controlled update)
+    match /moments/{momentId} {
+      allow get: if isSignedIn() && isValidId(momentId) && existing().authorId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.authorId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(momentId)
+        && isValidMoment(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().likeCount == 0
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(momentId)
+        && isValidMoment(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (existing().authorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'emoji', 'updatedAt']))
+          ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'updatedAt'])
+            && incoming().likeCount >= 0
+            && (incoming().likeCount == existing().likeCount + 1 || incoming().likeCount == existing().likeCount - 1))
+        );
+      allow delete: if isVerifiedUser() && isValidId(momentId) && existing().authorId == request.auth.uid;
+    }
+  }
+}

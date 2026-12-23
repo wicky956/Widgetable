@@ -1,0 +1,106 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Public-safe Widgetable user profile displayed on friends' widgets.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "widgetableCode": { "type": "string", "minLength": 6, "maxLength": 8, "pattern": "^[A-Z0-9]+$" },
+        "statusEmoji": { "type": "string", "maxLength": 8 },
+        "statusLabel": { "type": "string", "maxLength": 24 },
+        "statusCaption": { "type": "string", "maxLength": 120 },
+        "sleepHours": { "type": "number" },
+        "sharingLocation": { "type": "boolean" },
+        "sharingSleep": { "type": "boolean" },
+        "activeThemeId": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "widgetableCode", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "User Private Info",
+      "description": "Isolated PII document storing email and tracking consent.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "trackingConsent": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "trackingConsent", "updatedAt"]
+    },
+    "SharedPet": {
+      "title": "Shared Pet",
+      "description": "Virtual pet co-parented between friends.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "coParentId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "species": { "type": "string", "enum": ["shiba", "cat", "bunny", "frog"] },
+        "stage": { "type": "string", "enum": ["egg", "baby", "grown"] },
+        "hunger": { "type": "number" },
+        "hygiene": { "type": "number" },
+        "joy": { "type": "number" },
+        "xp": { "type": "number" },
+        "level": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "species", "stage", "updatedAt"]
+    },
+    "PinItem": {
+      "title": "Pin Item",
+      "description": "Pin It! note, emoji, snap, or doodle sent to a friend screen.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "kind": { "type": "string", "enum": ["note", "doodle", "snap", "emoji"] },
+        "text": { "type": "string", "maxLength": 160 },
+        "emoji": { "type": "string", "maxLength": 8 },
+        "bgColor": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "recipientId", "kind", "createdAt"]
+    },
+    "MomentPost": {
+      "title": "Moment Post",
+      "description": "Daily moment update shared by friends.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "caption": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "emoji": { "type": "string", "maxLength": 8 },
+        "likeCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "caption", "likeCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public-safe user profile documents."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Owner-only PII and consent info."
+    },
+    "/pets/{petId}": {
+      "schema": { "$ref": "#/entities/SharedPet" },
+      "description": "Co-parented virtual pets."
+    },
+    "/pins/{pinId}": {
+      "schema": { "$ref": "#/entities/PinItem" },
+      "description": "Pinned messages, snaps, and doodles."
+    },
+    "/moments/{momentId}": {
+      "schema": { "$ref": "#/entities/MomentPost" },
+      "description": "Daily moments feed."
+    }
+  }
+}
